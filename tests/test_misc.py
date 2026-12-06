@@ -2,10 +2,35 @@ import pytest
 import trio_asyncio
 import asyncio
 import trio
+import subprocess
 import sys
 
 if sys.version_info < (3, 11):
     from exceptiongroup import ExceptionGroup, BaseExceptionGroup
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or sys.version_info < (3, 12),
+    reason="AbstractChildWatcher is only deprecated on Unix in Python 3.12+",
+)
+def test_import_does_not_warn_for_deprecated_child_watcher():
+    subprocess.run(
+        [sys.executable, "-Werror::DeprecationWarning", "-c", "import trio_asyncio"],
+        check=True,
+    )
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32" or sys.version_info < (3, 12),
+    reason="Child-watcher policy storage changed in Python 3.12",
+)
+def test_trio_policy_accepts_child_watcher_without_abstract_base():
+    from trio_asyncio._loop import TrioChildWatcher, TrioPolicy
+
+    policy = TrioPolicy()
+    watcher = TrioChildWatcher()
+    policy.set_child_watcher(watcher)
+    assert policy._watcher is watcher
 
 
 class Seen:

@@ -1,0 +1,3 @@
+Avoid inheriting from the deprecated ``asyncio.AbstractChildWatcher`` on
+Python 3.12 and later, preventing a deprecation warning when importing
+``trio_asyncio``.

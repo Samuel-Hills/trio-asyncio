@@ -343,7 +343,17 @@ class TrioPolicy(_TrioPolicy, asyncio.DefaultEventLoopPolicy):
                 watcher.close()
                 watcher = TrioChildWatcher()
                 watcher.attach_loop(loop)
-        super().set_child_watcher(watcher)
+        if sys.version_info >= (3, 12):
+            # The asyncio child-watcher API is deprecated in Python 3.12,
+            # and its setter still checks that the watcher subclasses the
+            # deprecated AbstractChildWatcher. Store our compatible watcher
+            # directly instead.
+            old_watcher = getattr(self, "_watcher", None)
+            if old_watcher is not None:
+                old_watcher.close()
+            self._watcher = watcher
+        else:
+            super().set_child_watcher(watcher)
 
 
 _original_policy = _orig_policy_get()
@@ -356,9 +366,14 @@ current_policy = ContextVar("trio_aio_policy", default=_trio_policy)
 current_loop = ContextVar("trio_aio_loop", default=None)
 
 
-class TrioChildWatcher(
-    asyncio.AbstractChildWatcher if sys.platform != "win32" else object
-):
+_TrioChildWatcherBase = (
+    asyncio.AbstractChildWatcher
+    if sys.platform != "win32" and sys.version_info < (3, 12)
+    else object
+)
+
+
+class TrioChildWatcher(_TrioChildWatcherBase):
     """Watches for child processes to exit using Trio APIs.
 
     All TrioChildWatchers behave identically, so there's no reason to construct
